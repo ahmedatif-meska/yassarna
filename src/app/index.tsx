@@ -1,98 +1,86 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Button } from '@/components/button';
+import { fadeUp, OpeningMark } from '@/components/opening-mark';
+import { Screen } from '@/components/screen';
+import { getAyah } from '@/content/quran';
+import { completedLessons } from '@/progress/progress';
+import { useProgress } from '@/progress/store';
+import { useTheme } from '@/theme/use-theme';
+import { layout, radius, space, type } from '@/theme/tokens';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+const wordmark = require('@/assets/images/brand/yassarna-wordmark-on-dark.png');
+
+/** 01 Opening (Main.dc.html): brand screen with the logo animation, wordmark, verse and ابدأ. */
+export default function Opening() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const animate = !useReducedMotion();
+  const [run, setRun] = useState(0);
+  const verse = getAyah('54:17').text;
+  // A learner who has already finished a lesson on this device goes straight to Home.
+  const { progress } = useProgress();
+  const returning = completedLessons(progress) > 0;
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
-
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+    <Screen brand>
+      <StatusBar style="light" />
+      <View key={run} style={styles.body}>
+        <Pressable
+          onPress={() => setRun((r) => r + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="شعار يسّرنا — اضغط لإعادة الحركة"
+          style={styles.replay}>
+          <OpeningMark size={layout.openingMark} animate={animate} />
+        </Pressable>
+        <Animated.View style={fadeUp(animate, 1.9)}>
+          <Image
+            source={wordmark}
+            style={styles.wordmark}
+            contentFit="contain"
+            accessibilityLabel="يَسَّرْنَا"
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
+        </Animated.View>
+        <Animated.View style={[styles.verse, fadeUp(animate, 2.1)]}>
+          <Text style={[styles.quran, { color: c.accent }]}>{`﴿ ${verse} ﴾`}</Text>
+          <Text style={[styles.ref, { color: c.onBrandMuted }]}>القمر: ١٧</Text>
+        </Animated.View>
+        <Animated.View style={[styles.cta, fadeUp(animate, 1.9)]}>
+          <Button
+            label="ابدأ"
+            variant="accent"
+            style={styles.ctaButton}
+            onPress={() => (returning ? router.replace('/home') : router.push('/language'))}
           />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        </Animated.View>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  body: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: layout.openingGap,
+    paddingTop: space[2],
+    paddingHorizontal: space[5],
+    paddingBottom: layout.openingBottom,
   },
-  title: {
-    textAlign: 'center',
+  replay: { borderRadius: radius.lg },
+  wordmark: {
+    width: layout.wordmarkWidth,
+    height: layout.wordmarkWidth / layout.wordmarkRatio,
   },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  verse: { alignItems: 'center', gap: layout.openingVerseGap },
+  quran: { ...type.quranOpening, textAlign: 'center', writingDirection: 'rtl' },
+  ref: { ...type.caption, textAlign: 'center' },
+  cta: { alignSelf: 'stretch', alignItems: 'center' },
+  ctaButton: { alignSelf: 'center', width: '100%', maxWidth: layout.openingButtonMax },
 });
